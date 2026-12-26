@@ -125,7 +125,7 @@ const draw = () => {
   for (const i of day.items) {
     const s = el("div", "slot" + (i.yours ? " yours" : ""));
     s.style.top = y(i.start) + "%"; s.style.height = `calc(${y(i.end) - y(i.start)}% - 2px)`;
-    s.append(i.yours ? el("b", "", i.title) : i.title, el("br"), i.time);
+    s.append(i.yours ? el("b", "", i.title) : i.title, i.end - i.start > 60 ? el("br") : ", ", i.time); // short bookings fit on one line
     const key = i.ref && i.ref + day.date + i.start;
     if (key && !seen.has(key)) { seen.add(key); s.classList.add("new"); }
     sheet.append(s);
