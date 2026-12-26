@@ -1,5 +1,6 @@
 // Has real conversations with the real AI and checks the diary afterwards.
-// 1. Put ANTHROPIC_API_KEY and DEMO_MESSAGES_PER_DAY=500 in .dev.vars   2. npm run dev   3. npm run eval
+// 1. npx wrangler login   2. Put DEMO_MESSAGES_PER_DAY=500 in .dev.vars   3. npm run dev   4. npm run eval
+// This uses part of the free daily AI allowance.
 const base = process.argv[2] ?? "http://localhost:8787";
 
 const talk = async (lines) => {

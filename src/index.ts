@@ -2,6 +2,7 @@ import { business } from "./business.ts";
 import { type Customer, demoBusy, findService } from "./bookings.ts";
 import type { AskModel, Change } from "./agent.ts";
 import { askClaude } from "./claude.ts";
+import { askFreeAi } from "./free-ai.ts";
 import { reply, saveIncoming, within } from "./conversation.ts";
 import { calendarFeed, ownerPage } from "./owner.ts";
 import { addDays, localNow, prettyDate, toTime, weekday } from "./time.ts";
@@ -9,7 +10,8 @@ import { type Incoming, readMessages, same, send, signedByMeta } from "./whatsap
 
 export type Env = {
   DB: D1Database;
-  AI_MODEL: string; GRAPH_VERSION: string; DAILY_REPLY_LIMIT: string; DEMO_MESSAGES_PER_DAY: string; OWNER_WHATSAPP: string;
+  AI: Ai; AI_PROVIDER: string; FREE_MODEL: string; CLAUDE_MODEL: string;
+  GRAPH_VERSION: string; DAILY_REPLY_LIMIT: string; DEMO_MESSAGES_PER_DAY: string; OWNER_WHATSAPP: string;
   ANTHROPIC_API_KEY?: string; OWNER_KEY?: string;
   WHATSAPP_TOKEN?: string; WHATSAPP_PHONE_NUMBER_ID?: string; WHATSAPP_APP_SECRET?: string; WHATSAPP_VERIFY_TOKEN?: string;
   /** Tests put a scripted AI here. */
@@ -17,14 +19,19 @@ export type Env = {
 };
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
-const model = (env: Env) => env.TEST_AI ?? (env.ANTHROPIC_API_KEY ? askClaude(env.ANTHROPIC_API_KEY, env.AI_MODEL) : null);
-const limit = (env: Env) => Number(env.DAILY_REPLY_LIMIT) || 400;
+/** Free unless someone sets AI_PROVIDER to "claude" and adds a key, so it can never start costing money by accident. */
+const model = (env: Env): AskModel | null => {
+  if (env.TEST_AI) return env.TEST_AI;
+  if (env.AI_PROVIDER === "claude") return env.ANTHROPIC_API_KEY ? askClaude(env.ANTHROPIC_API_KEY, env.CLAUDE_MODEL) : null;
+  return askFreeAi(env.AI, env.FREE_MODEL);
+};
+const limit = (env: Env) => Number(env.DAILY_REPLY_LIMIT) || 100;
 
 // ---- WhatsApp ----
 
 const handleWhatsApp = async (env: Env, messages: Incoming[]) => {
   const ask = model(env);
-  if (!ask) return console.error("[whatsapp] ANTHROPIC_API_KEY is not set");
+  if (!ask) return console.error("[whatsapp] AI_PROVIDER is claude, but ANTHROPIC_API_KEY is not set");
   const people = new Map<string, Customer>();
   for (const m of messages) {
     const who: Customer = { calendar: "live", id: m.customer, phone: m.phone };
@@ -100,7 +107,7 @@ const demo = async (request: Request, env: Env) => {
 
   const day = new Date().toISOString().slice(0, 10);
   const ip = request.headers.get("cf-connecting-ip") ?? "local";
-  if (!(await within(env.DB, `demo|${ip}|${day}`, Number(env.DEMO_MESSAGES_PER_DAY) || 40))) return json({ error: "You have reached today's demo limit. It opens again tomorrow." }, 429);
+  if (!(await within(env.DB, `demo|${ip}|${day}`, Number(env.DEMO_MESSAGES_PER_DAY) || 20))) return json({ error: "You have reached today's demo limit. It opens again tomorrow." }, 429);
 
   await saveIncoming(env.DB, who, crypto.randomUUID(), text, Date.now());
   const sent: { text: string; changes: Change[] }[] = [];

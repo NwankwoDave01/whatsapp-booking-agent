@@ -8,12 +8,16 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "bookings", "database_id": "REPLACE_AFTER_CREATING_THE_DATABASE" }
   ],
+  "ai": { "binding": "AI" },
   "vars": {
-    "AI_MODEL": "claude-haiku-5-5",
+    // "cloudflare" is free and needs no key. "claude" is paid and needs ANTHROPIC_API_KEY.
+    "AI_PROVIDER": "cloudflare",
+    "FREE_MODEL": "@cf/zai-org/glm-4.7-flash",
+    "CLAUDE_MODEL": "claude-haiku-5-5",
     "GRAPH_VERSION": "v26.0",
-    // The most AI replies per day, counted separately for real customers and the demo, so a busy or abusive day cannot run up a bill.
-    "DAILY_REPLY_LIMIT": "400",
-    "DEMO_MESSAGES_PER_DAY": "40", // per visitor
+    // The most AI replies per day, counted separately for real customers and the demo, so one cannot use up the other's share.
+    "DAILY_REPLY_LIMIT": "100",
+    "DEMO_MESSAGES_PER_DAY": "20", // per visitor
     // Optional: a WhatsApp number (digits only) that is told when a customer asks for a person.
     "OWNER_WHATSAPP": ""
   }

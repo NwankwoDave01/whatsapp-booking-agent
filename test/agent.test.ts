@@ -5,6 +5,7 @@ import { getPlatformProxy } from "wrangler";
 import worker, { type Env } from "../src/index.ts";
 import { type Customer, book, cancel, freeTimes, move, upcoming } from "../src/bookings.ts";
 import { type AskModel, answer } from "../src/agent.ts";
+import { askFreeAi, fromChat } from "../src/free-ai.ts";
 import { reply, saveIncoming } from "../src/conversation.ts";
 import { signedByMeta } from "../src/whatsapp.ts";
 import { fromTime, isDate, localNow } from "../src/time.ts";
@@ -18,7 +19,7 @@ let proxy: Awaited<ReturnType<typeof getPlatformProxy<Env>>>;
 let db: D1Database;
 let env: Env;
 beforeAll(async () => {
-  proxy = await getPlatformProxy<Env>({ persist: false });
+  proxy = await getPlatformProxy<Env>({ persist: false, remoteBindings: false });
   db = proxy.env.DB;
   const sql = readFileSync("migrations/0001_start.sql", "utf8").replace(/--.*$/gm, "");
   for (const s of sql.split(";")) if (s.trim()) await db.prepare(s).run();
@@ -118,6 +119,33 @@ test("an AI that never stops using tools is cut off", async () => {
   const { ask, seen } = script(...Array(20).fill(use("check_times", { service: "wash-set", date: TUE })));
   expect((await answer(db, ask, ada, [{ role: "customer", text: "hi" }], NOW, signal())).text).toMatch(/^Sorry/);
   expect(seen).toHaveLength(6);
+});
+
+// ---- The free AI ----
+test("the free AI can book, using Cloudflare's message format", async () => {
+  const asked: any[] = [];
+  const steps = [
+    { choices: [{ finish_reason: "tool_calls", message: { content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "book", arguments: JSON.stringify({ service: "wash-set", date: TUE, time: "10:00", name: "Ada" }) } }] } }] },
+    { choices: [{ finish_reason: "stop", message: { content: "<think>done</think>See you soon!" } }] },
+  ];
+  const ai = { run: async (model: string, input: any) => { asked.push({ model, input }); return steps.shift(); } };
+  const r = await answer(db, askFreeAi(ai as any, "m"), ada, [{ role: "customer", text: "10 on Tuesday, Ada" }], NOW, signal());
+  expect(r.text).toMatch(/^See you soon!\n\nBooked: Wash and set/);
+  expect(asked[0].input.tools[0]).toMatchObject({ type: "function", function: { name: "check_times", parameters: { type: "object" } } });
+  expect(asked[1].input.messages.slice(-2)).toMatchObject([{ role: "assistant", tool_calls: [{ id: "c1" }] }, { role: "tool", tool_call_id: "c1", content: expect.stringContaining("Done.") }]);
+});
+test("broken or missing answers from the free AI never book anything", async () => {
+  expect(fromChat({ choices: [{ message: { tool_calls: [{ function: { name: "book", arguments: "{oops" } }] } }] }).content[0]!.input).toEqual({});
+  const down = { run: async () => { throw new Error("daily allowance used"); } };
+  const r = await answer(db, askFreeAi(down as any, "m"), ada, [{ role: "customer", text: "hi" }], NOW, signal());
+  expect(r.text).toMatch(/^Sorry, I could not answer/); expect(r.changes).toHaveLength(0);
+});
+test("a Claude key alone never switches on paid AI", async () => {
+  const used: string[] = [];
+  graph(); env.AI = { run: async (m: string) => { used.push(m); return { choices: [{ finish_reason: "stop", message: { content: "Hi!" } }] }; } } as any;
+  env.ANTHROPIC_API_KEY = "test-key";
+  await deliverHook([{ id: "wamid.free", from: ada.id, type: "text", text: { body: "Hello" } }]);
+  expect(used).toEqual(["@cf/zai-org/glm-4.7-flash"]);
 });
 
 // ---- Conversations ----

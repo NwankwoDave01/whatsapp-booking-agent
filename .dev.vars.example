@@ -1,7 +1,9 @@
 # Copy to .dev.vars for local work. Never commit the real file.
-ANTHROPIC_API_KEY=
 OWNER_KEY=choose-a-long-random-password
 WHATSAPP_TOKEN=
 WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_APP_SECRET=
 WHATSAPP_VERIFY_TOKEN=choose-any-random-text
+
+# Only if you switch AI_PROVIDER to "claude" (paid)
+# ANTHROPIC_API_KEY=

@@ -5,7 +5,7 @@ An AI agent that answers a business's WhatsApp, books appointments, moves them, 
 ## How it works
 
 1. A customer writes on WhatsApp. Meta sends the message to `/webhook`, and the signature is checked.
-2. The AI (Claude) reads the conversation and picks an action: check times, book, move, cancel, or ask a person.
+2. The AI reads the conversation and picks an action: check times, book, move, cancel, or ask a person.
 3. The booking code decides whether that action is allowed, then saves it.
 4. The customer gets one reply, with a receipt written from the database.
 
@@ -15,7 +15,15 @@ An AI agent that answers a business's WhatsApp, books appointments, moves them, 
 - **The AI cannot invent a booking.** Receipts come from the database, and a receipt written by the AI is thrown away.
 - **Customers only reach their own bookings.** Identity comes from WhatsApp, never from what someone types.
 - **One reply for several quick messages.** Meta charges for each reply, so this saves money too.
-- **A daily limit** stops a busy or abusive day from running up an AI bill.
+- **A daily limit** keeps demo visitors and real customers from using up each other's share of the AI.
+
+## What it costs
+
+The demo is free to run. The AI is Cloudflare Workers AI, which includes 10,000 free units ("neurons") a day and needs no key. On Cloudflare's free plan it stops when the allowance is used up, and starts again at midnight UTC.
+
+To use Claude instead (paid), set `AI_PROVIDER` to `claude` in `wrangler.jsonc` and add `ANTHROPIC_API_KEY`.
+
+A business using this on WhatsApp pays Meta for each reply, at Meta's rate for the customer's country.
 
 ## Change it for another business
 
@@ -25,9 +33,10 @@ Edit `src/business.ts`: name, services, prices, opening hours, closed dates and 
 
 ```bash
 npm install
-cp .dev.vars.example .dev.vars   # add ANTHROPIC_API_KEY and OWNER_KEY
+cp .dev.vars.example .dev.vars   # choose an OWNER_KEY
+npx wrangler login               # the free AI runs on your Cloudflare account
 npm run dev                      # opens on http://localhost:8787
-npm test                         # rules, security and WhatsApp handling, no AI key needed
+npm test                         # rules, security and WhatsApp handling, no AI needed
 npm run eval                     # 12 real conversations with the real AI
 ```
 
@@ -38,12 +47,11 @@ Before `npm run eval`, add `DEMO_MESSAGES_PER_DAY=500` to `.dev.vars`.
 ```bash
 npx wrangler login
 npx wrangler d1 create bookings          # copy the database_id into wrangler.jsonc
-npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler secret put OWNER_KEY
 npm run deploy
 ```
 
-The demo page now works. Set a monthly spending limit in the Claude Console as well.
+The demo page now works.
 
 ## Connect WhatsApp
 
@@ -67,4 +75,4 @@ The first token Meta shows is temporary. Create a permanent one with a system us
 
 ## Built with
 
-TypeScript, Cloudflare Workers and D1, the Claude API and the WhatsApp Cloud API.
+TypeScript, Cloudflare Workers, D1 and Workers AI, and the WhatsApp Cloud API.
