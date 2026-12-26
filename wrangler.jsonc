@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "whatsapp-booking-agent",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public" },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "bookings", "database_id": "REPLACE_AFTER_CREATING_THE_DATABASE" }
+  ],
+  "vars": {
+    "AI_MODEL": "claude-haiku-5-5",
+    "GRAPH_VERSION": "v26.0",
+    // The most AI replies per day, counted separately for real customers and the demo, so a busy or abusive day cannot run up a bill.
+    "DAILY_REPLY_LIMIT": "400",
+    "DEMO_MESSAGES_PER_DAY": "40", // per visitor
+    // Optional: a WhatsApp number (digits only) that is told when a customer asks for a person.
+    "OWNER_WHATSAPP": ""
+  }
+}

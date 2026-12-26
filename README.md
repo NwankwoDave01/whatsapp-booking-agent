@@ -1,1 +1,70 @@
-# whatsapp-booking-agent
+# WhatsApp Booking Agent
+
+An AI agent that answers a business's WhatsApp, books appointments, moves them, cancels them, and hands over to a person when it should. It comes with a demo page where visitors chat with it and watch the diary change.
+
+## How it works
+
+1. A customer writes on WhatsApp. Meta sends the message to `/webhook`, and the signature is checked.
+2. The AI (Claude) reads the conversation and picks an action: check times, book, move, cancel, or ask a person.
+3. The booking code decides whether that action is allowed, then saves it.
+4. The customer gets one reply, with a receipt written from the database.
+
+## What keeps it reliable
+
+- **No double bookings.** The free-time check and the save are one database step.
+- **The AI cannot invent a booking.** Receipts come from the database, and a receipt written by the AI is thrown away.
+- **Customers only reach their own bookings.** Identity comes from WhatsApp, never from what someone types.
+- **One reply for several quick messages.** Meta charges for each reply, so this saves money too.
+- **A daily limit** stops a busy or abusive day from running up an AI bill.
+
+## Change it for another business
+
+Edit `src/business.ts`: name, services, prices, opening hours, closed dates and policies.
+
+## Run it locally
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars   # add ANTHROPIC_API_KEY and OWNER_KEY
+npm run dev                      # opens on http://localhost:8787
+npm test                         # rules, security and WhatsApp handling, no AI key needed
+npm run eval                     # 12 real conversations with the real AI
+```
+
+Before `npm run eval`, add `DEMO_MESSAGES_PER_DAY=500` to `.dev.vars`.
+
+## Put it online (Cloudflare Workers)
+
+```bash
+npx wrangler login
+npx wrangler d1 create bookings          # copy the database_id into wrangler.jsonc
+npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler secret put OWNER_KEY
+npm run deploy
+```
+
+The demo page now works. Set a monthly spending limit in the Claude Console as well.
+
+## Connect WhatsApp
+
+1. In [Meta for Developers](https://developers.facebook.com), create a business app and add WhatsApp. Meta gives you a test number.
+2. Save the values from the app as secrets with `npx wrangler secret put`: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` (any random text you choose).
+3. In WhatsApp > Configuration, set the callback URL to `https://YOUR-WORKER/webhook`, enter the same verify token, and subscribe to `messages`.
+4. Send the test number a message.
+
+The first token Meta shows is temporary. Create a permanent one with a system user before real use.
+
+## For the owner
+
+- `/owner` shows upcoming bookings and people waiting for a reply. Any username, with `OWNER_KEY` as the password.
+- `/calendar.ics?key=OWNER_KEY` can be added to Google Calendar, Outlook or an iPhone. Keep that link private.
+
+## Limits
+
+- One appointment at a time: there is no support for several staff yet.
+- No reminders yet. Meta requires an approved, paid template for messages sent more than 24 hours after the customer last wrote.
+- Photos and voice notes are not read. The agent asks the customer to type.
+
+## Built with
+
+TypeScript, Cloudflare Workers and D1, the Claude API and the WhatsApp Cloud API.
