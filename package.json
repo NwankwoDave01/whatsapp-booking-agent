@@ -5,11 +5,11 @@
   "type": "module",
   "description": "An AI agent that books, moves and cancels appointments on WhatsApp.",
   "scripts": {
-    "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "dev": "wrangler dev",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "eval": "node scripts/eval.mjs",
-    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy"
+    "deploy": "wrangler deploy"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261223.1",

@@ -5,6 +5,7 @@ import { askClaude } from "./claude.ts";
 import { askFreeAi } from "./free-ai.ts";
 import { reply, saveIncoming, within } from "./conversation.ts";
 import { calendarFeed, ownerPage } from "./owner.ts";
+import { setUp } from "./schema.ts";
 import { addDays, localNow, prettyDate, toTime, weekday } from "./time.ts";
 import { type Incoming, readMessages, same, send, signedByMeta } from "./whatsapp.ts";
 
@@ -141,6 +142,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
+      await setUp(env.DB);
       if (url.pathname === "/webhook") return await webhook(request, env, ctx);
       if (url.pathname === "/api/demo") return await demo(request, env);
       if (url.pathname === "/owner" || url.pathname === "/calendar.ics") return await owner(request, env, url);

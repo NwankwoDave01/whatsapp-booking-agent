@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
@@ -7,6 +6,7 @@ import { type Customer, book, cancel, freeTimes, move, upcoming } from "../src/b
 import { type AskModel, answer } from "../src/agent.ts";
 import { askFreeAi, fromChat } from "../src/free-ai.ts";
 import { reply, saveIncoming } from "../src/conversation.ts";
+import { setUp } from "../src/schema.ts";
 import { signedByMeta } from "../src/whatsapp.ts";
 import { fromTime, isDate, localNow } from "../src/time.ts";
 
@@ -21,8 +21,8 @@ let env: Env;
 beforeAll(async () => {
   proxy = await getPlatformProxy<Env>({ persist: false, remoteBindings: false });
   db = proxy.env.DB;
-  const sql = readFileSync("migrations/0001_start.sql", "utf8").replace(/--.*$/gm, "");
-  for (const s of sql.split(";")) if (s.trim()) await db.prepare(s).run();
+  await setUp(db);
+  await setUp(db); // running it again is harmless
 });
 afterAll(() => proxy.dispose());
 beforeEach(async () => {

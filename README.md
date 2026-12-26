@@ -44,14 +44,11 @@ Before `npm run eval`, add `DEMO_MESSAGES_PER_DAY=500` to `.dev.vars`.
 
 ## Put it online (Cloudflare Workers)
 
-```bash
-npx wrangler login
-npx wrangler d1 create bookings          # copy the database_id into wrangler.jsonc
-npx wrangler secret put OWNER_KEY
-npm run deploy
-```
+1. Create a D1 database called `bookings` and put its ID in `wrangler.jsonc`. The app creates its own tables.
+2. In the Cloudflare dashboard, open Workers & Pages, create an application and import this repository. Keep the name `whatsapp-booking-agent` and the deploy command `npx wrangler deploy`.
+3. After the first deploy, add a secret called `OWNER_KEY` in the Worker's settings to open the owner's diary.
 
-The demo page now works.
+Every push to `main` then publishes itself. To publish from your own computer instead, run `npx wrangler login` and `npm run deploy`.
 
 ## Connect WhatsApp
 
