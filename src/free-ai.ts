@@ -43,16 +43,31 @@ export const fromChat = (raw: any): ModelReply => {
   };
 };
 
+/** How long the first try may take before a quicker one replaces it. */
+const FIRST_TRY_MS = 10_000;
+
 /** Cloudflare Workers AI. It needs no key, and on the free plan it stops at the daily allowance instead of charging. */
-export const askFreeAi = (ai: Ai, model: string): AskModel => async ({ system, tools, messages }, signal) => {
-  signal.throwIfAborted();
-  const request = ai.run(model as any, {
-    messages: toChat(system, messages as any),
-    tools: (tools as any[]).map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })),
-    tool_choice: "auto",
-    max_completion_tokens: 2000,
-    temperature: 0.2,
-  } as any);
-  const late = new Promise<never>((_, no) => signal.addEventListener("abort", () => no(new Error("The free AI took too long")), { once: true }));
-  return fromChat(await Promise.race([request, late]));
+export const askFreeAi = (ai: Ai, model: string, firstTry = FIRST_TRY_MS): AskModel => async ({ system, tools, messages }, signal) => {
+  const attempt = async (think: boolean, stop: AbortSignal) => {
+    stop.throwIfAborted();
+    const request = ai.run(model as any, {
+      messages: toChat(system, messages as any),
+      tools: (tools as any[]).map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })),
+      tool_choice: "auto",
+      max_completion_tokens: 2000,
+      temperature: 0.2,
+      chat_template_kwargs: { enable_thinking: think },
+    } as any);
+    const late = new Promise<never>((_, no) => stop.addEventListener("abort", () => no(new Error("The free AI took too long")), { once: true }));
+    const reply = fromChat(await Promise.race([request, late]));
+    if (reply.stop_reason === "max_tokens" || !reply.content.length) throw new Error("The free AI did not finish its answer");
+    return reply;
+  };
+  try {
+    return await attempt(true, AbortSignal.any([signal, AbortSignal.timeout(firstTry)]));
+  } catch (err) {
+    // It sometimes thinks for too long. Nothing has been saved at this point, so asking again is safe.
+    console.warn("[free-ai] trying again:", err instanceof Error ? err.message : err);
+    return attempt(false, signal);
+  }
 };

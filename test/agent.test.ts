@@ -140,6 +140,16 @@ test("broken or missing answers from the free AI never book anything", async () 
   const r = await answer(db, askFreeAi(down as any, "m"), ada, [{ role: "customer", text: "hi" }], NOW, signal());
   expect(r.text).toMatch(/^Sorry, I could not answer/); expect(r.changes).toHaveLength(0);
 });
+test("if the free AI is slow or stops halfway, it is asked once more and books only once", async () => {
+  const good = { choices: [{ finish_reason: "stop", message: { content: "We do not do that here." } }] };
+  const cut = { choices: [{ finish_reason: "length", message: { content: "" } }] };
+  for (const first of [() => new Promise(() => {}), async () => cut]) {
+    const thinking: boolean[] = [];
+    const ai = { run: (_: string, i: any) => { thinking.push(i.chat_template_kwargs.enable_thinking); return thinking.length === 1 ? first() : Promise.resolve(good); } };
+    const r = await answer(db, askFreeAi(ai as any, "m", 30), ada, [{ role: "customer", text: "dental?" }], NOW, signal());
+    expect(r.text).toBe("We do not do that here."); expect(thinking).toEqual([true, false]);
+  }
+});
 test("a Claude key alone never switches on paid AI", async () => {
   const used: string[] = [];
   graph(); env.AI = { run: async (m: string) => { used.push(m); return { choices: [{ finish_reason: "stop", message: { content: "Hi!" } }] }; } } as any;
