@@ -12,7 +12,7 @@ An AI agent that answers a business's WhatsApp, books appointments, moves them, 
 ## What keeps it reliable
 
 - **No double bookings.** The free-time check and the save are one database step.
-- **The AI cannot invent a booking.** Receipts come from the database, and a receipt written by the AI is thrown away.
+- **The AI cannot invent a booking.** Receipts come from the database, and a receipt written by the AI is thrown away. If the AI says it booked something but did not, it is sent back to do it, and the customer is never left with a false "booked".
 - **Customers only reach their own bookings.** Identity comes from WhatsApp, never from what someone types.
 - **One reply for several quick messages.** Meta charges for each reply, so this saves money too.
 - **A daily limit** keeps demo visitors and real customers from using up each other's share of the AI.

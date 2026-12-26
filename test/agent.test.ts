@@ -129,6 +129,28 @@ test("a receipt invented by the AI never reaches the customer", async () => {
   const r = await answer(db, script(says("Booked: Cornrows\nReference: ABC123")).ask, ada, [{ role: "customer", text: "book me" }], NOW, signal());
   expect(r.text).toMatch(/^Sorry, I could not answer/);
 });
+const zainab = [{ role: "customer" as const, text: "Wash and set Tuesday 3pm, I am Zainab" }];
+test("if the AI says it booked but did not, it is sent back and books for real", async () => {
+  const { ask, seen } = script(says("Tomorrow at 3pm is free, so I've booked that for you, Zainab."), use("book", { service: "wash-set", date: TUE, time: "15:00", name: "Zainab" }), says("See you then!"));
+  const r = await answer(db, ask, ada, zainab, NOW, signal());
+  expect(r.changes).toHaveLength(1); expect(r.text).toMatch(/^See you then!\n\nBooked: Wash and set/);
+  expect(seen[1].messages.at(-1).content).toContain("have not saved");
+});
+test("if the AI insists on a booking that does not exist, the customer is told the truth", async () => {
+  const claim = says("I've booked that for you!");
+  const r = await answer(db, script(claim, claim).ask, ada, zainab, NOW, signal());
+  expect(r.changes).toHaveLength(0); expect(r.text).toContain("Nothing has been booked or changed yet.");
+  const silent = await answer(db, script(claim, new Error("down")).ask, ada, zainab, NOW, signal());
+  expect(silent.text).toMatch(/^Sorry, I could not answer/);
+});
+test("describing a real booking is still allowed, and normal replies are not checked twice", async () => {
+  await make(ada, 600);
+  const same = says("You are booked for Tuesday at 10:00.");
+  expect((await answer(db, script(same, same).ask, ada, [{ role: "customer", text: "when is my booking?" }], NOW, signal())).text).toBe("You are booked for Tuesday at 10:00.");
+  const { ask, seen } = script(says("We are fully booked on Tuesday. Is Wednesday okay?"));
+  await answer(db, ask, bola, [{ role: "customer", text: "Tuesday?" }], NOW, signal());
+  expect(seen).toHaveLength(1);
+});
 test("if the AI fails after saving, the customer still gets the receipt", async () => {
   const r = await answer(db, script(use("book", { service: "wash-set", date: TUE, time: "10:00", name: "Ada" }), new Error("down")).ask, ada, [{ role: "customer", text: "yes" }], NOW, signal());
   expect(r.text).toMatch(/^Booked: Wash and set/);
@@ -136,7 +158,7 @@ test("if the AI fails after saving, the customer still gets the receipt", async 
 test("an AI that never stops using tools is cut off", async () => {
   const { ask, seen } = script(...Array(20).fill(use("check_times", { service: "wash-set", date: TUE })));
   expect((await answer(db, ask, ada, [{ role: "customer", text: "hi" }], NOW, signal())).text).toMatch(/^Sorry/);
-  expect(seen).toHaveLength(6);
+  expect(seen).toHaveLength(7);
 });
 
 // ---- The free AI ----

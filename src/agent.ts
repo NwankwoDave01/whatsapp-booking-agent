@@ -87,6 +87,16 @@ export const receipt = (business: Business, c: Change) => {
 
 const sorry = (business: Business) => `Sorry, I could not answer just now. Please try again in a few minutes or call ${business.phone}.`;
 
+/** Words that say a change was made. It is broad on purpose: a false alarm only costs one more question to the AI. */
+const CLAIM = /\b(booked|confirmed|reserved|scheduled|rescheduled|moved|changed|cancell?ed|don (book|move|change|cancel))\b/i;
+const CLAIM_CHANGE = /\b(rescheduled|moved|changed|cancell?ed|don (move|change|cancel))\b/i;
+export const claimsChange = (words: string) => CLAIM.test(words.replace(/fully booked|already booked|not (yet )?(been )?booked/gi, ""));
+
+const CHECK = `Automatic check, not from the customer: you have not saved, moved or cancelled anything in this turn, so your last reply was not sent.
+- If the customer asked for a change and you have everything you need, call the right tool now.
+- If something is missing or needs their yes, ask for it without saying it is done.
+- If you were only describing a booking they already have, send the same reply again.`;
+
 /** Answers the customer's latest messages. The AI chooses what to do; the booking code decides what is allowed. */
 export const answer = async (
   db: D1Database, ask: AskModel, who: Customer, history: Turn[], now: number, signal: AbortSignal,
@@ -135,14 +145,22 @@ export const answer = async (
     else if (last || role === "user") messages.push({ role, content: t.text });
   }
 
-  const system = systemPrompt(business, await upcoming(db, who, now), now);
+  const before = await upcoming(db, who, now);
+  const system = systemPrompt(business, before, now);
   let words = "";
+  let checked = false;
   try {
-    for (let step = 0; step < 6; step++) {
+    for (let step = 0; step < 7; step++) {
       const reply = await ask({ system, tools, messages }, signal);
       const said = reply.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
       if (reply.stop_reason !== "tool_use") {
-        if (reply.stop_reason === "end_turn") words = said;
+        if (reply.stop_reason !== "end_turn") break;
+        if (!changes.length && !checked && claimsChange(said)) {
+          checked = true;
+          messages.push({ role: "assistant", content: reply.content }, { role: "user", content: CHECK });
+          continue;
+        }
+        words = said;
         break;
       }
       messages.push({ role: "assistant", content: reply.content }); // unchanged, thinking included
@@ -162,8 +180,9 @@ export const answer = async (
 
   // Receipts come from the database, not the AI, and still go out if the AI fails after saving.
   if (!words && handoff) words = "I have passed this to the owner, who will follow up with you.";
-  // If a change was tried and refused, say so plainly, whatever the AI wrote.
-  const note = refused && !changes.length && words ? "Nothing has been booked or changed yet." : "";
+  // Say plainly that nothing changed if a change was refused, or if the AI still claims one after being checked.
+  const untrue = claimsChange(words) && (!before.length || CLAIM_CHANGE.test(words));
+  const note = (refused || untrue) && !changes.length && words ? "Nothing has been booked or changed yet." : "";
   const parts = [words, note, ...changes.map((c) => receipt(business, c))].filter(Boolean);
   return { text: parts.join("\n\n") || sorry(business), words: words || (changes.length ? "All done." : sorry(business)), changes, handoff };
 };
