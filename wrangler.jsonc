@@ -6,7 +6,7 @@
   "assets": { "directory": "./public" },
   "observability": { "enabled": true },
   "d1_databases": [
-    { "binding": "DB", "database_name": "bookings", "database_id": "REPLACE_AFTER_CREATING_THE_DATABASE" }
+    { "binding": "DB", "database_name": "bookings", "database_id": "e5a5f052-e7dc-4bf3-9ee6-a369808c259f" }
   ],
   "ai": { "binding": "AI" },
   "vars": {
