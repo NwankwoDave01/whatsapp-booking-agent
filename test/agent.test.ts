@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import worker, { type Env } from "../src/index.ts";
 import { type Customer, book, cancel, freeTimes, move, upcoming } from "../src/bookings.ts";
-import { type AskModel, answer } from "../src/agent.ts";
+import { type AskModel, answer, languageRule } from "../src/agent.ts";
 import { askFreeAi, fromChat } from "../src/free-ai.ts";
 import { reply, saveIncoming } from "../src/conversation.ts";
 import { setUp } from "../src/schema.ts";
@@ -150,6 +150,10 @@ test("describing a real booking is still allowed, and normal replies are not che
   const { ask, seen } = script(says("We are fully booked on Tuesday. Is Wednesday okay?"));
   await answer(db, ask, bola, [{ role: "customer", text: "Tuesday?" }], NOW, signal());
   expect(seen).toHaveLength(1);
+});
+test("English and Pidgin are told apart", () => {
+  for (const t of ["Abeg, I wan do cornrows tomorrow", "My name na Ada", "Una dey open today?"]) expect(languageRule(t)).toContain("Nigerian Pidgin");
+  for (const t of ["How much are cornrows? Can I come on Wednesday at 12 noon? I am Ada", "I want it done today", "Donald, 3pm"]) expect(languageRule(t)).toContain("normal English");
 });
 test("if the AI fails after saving, the customer still gets the receipt", async () => {
   const r = await answer(db, script(use("book", { service: "wash-set", date: TUE, time: "10:00", name: "Ada" }), new Error("down")).ask, ada, [{ role: "customer", text: "yes" }], NOW, signal());

@@ -31,7 +31,13 @@ export const toolsFor = (business: Business) => [
 const money = (n: number) => currency + n.toLocaleString("en-NG");
 const line = (business: Business, b: Booking) => `${findService(business, b.service)?.name ?? b.service}, ${prettyDate(b.date)}, ${toTime(b.start_min)} to ${toTime(b.end_min)}`;
 
-export const systemPrompt = (business: Business, bookings: Booking[], now: number) => {
+/** The free AI mixes up English and Pidgin when left to guess, so the code decides which of the two it is. */
+export const languageRule = (latest: string) =>
+  /\b(abeg|wetin|una|dey|oga|wahala|wan|na|biko|sef|shey|don)\b/i.test(latest)
+    ? 'The customer is writing Nigerian Pidgin. Reply in simple Pidgin, for example "Okay, which day go work for you?"'
+    : "Reply in the language of the customer's latest message. If it is English, use normal English and no Pidgin at all, even if they wrote Pidgin earlier.";
+
+export const systemPrompt = (business: Business, bookings: Booking[], now: number, language: string) => {
   const today = localNow(timeZone, now);
   const days = Array.from({ length: 14 }, (_, i) => {
     const d = addDays(today.date, i);
@@ -60,7 +66,7 @@ ${bookings.length ? bookings.map((b) => `Reference ${b.ref}: ${line(business, b)
 
 How to reply:
 - Write like a friendly person at the front desk. One to three short sentences, plain text, no headings or bold.
-- Always reply in the language of the customer's latest message, including Nigerian Pidgin, Yoruba, Igbo, Hausa and French. For example, "Abeg, una dey open tomorrow?" gets a Pidgin reply such as "Sorry o, we no dey open tomorrow. Which other day go work for you?"
+- ${language}
 - Every reply costs the business money, so ask for everything you still need in one message.
 - If they ask what is available on a day, look it up and offer times. Do not ask for details you do not need yet.
 - Offer at most three free times, spread across the day, unless they ask for more.
@@ -146,7 +152,7 @@ export const answer = async (
   }
 
   const before = await upcoming(db, who, now);
-  const system = systemPrompt(business, before, now);
+  const system = systemPrompt(business, before, now, languageRule(history.findLast((t) => t.role === "customer")?.text ?? ""));
   let words = "";
   let checked = false;
   try {
