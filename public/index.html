@@ -33,7 +33,8 @@ h2 { font-size: 1.2rem; font-weight: 640; }
 .starters button { background: none; border: 1px solid #7f85b8; color: #fff; border-radius: .6rem; padding: .5rem .8rem; min-height: 2.75rem; text-align: left; cursor: pointer; }
 .starters button:hover { background: #2c3060; }
 form { display: flex; gap: .6rem; padding: .75rem; background: #22264f; }
-textarea { flex: 1; min-width: 0; resize: none; height: 3rem; padding: .7rem .9rem; border-radius: .6rem; border: 0; background: #fff; }
+textarea { flex: 1; min-width: 0; resize: none; height: 3rem; padding: .7rem .9rem; border-radius: .6rem; border: 0; background: #fff; color: var(--ink); caret-color: var(--ink); }
+textarea::placeholder { color: var(--soft); opacity: 1; }
 form button { border: 0; border-radius: .6rem; padding: 0 1.2rem; min-height: 3rem; font-weight: 640; background: var(--yours); color: var(--ink); cursor: pointer; }
 form button:disabled { opacity: .55; cursor: progress; }
 .chat :focus-visible { outline-color: var(--yours); }
