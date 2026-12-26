@@ -1,4 +1,4 @@
-import { business } from "./business.ts";
+import { type Business, businessFor, timeZone } from "./business.ts";
 import { addDays, isDate, localNow, toTime, weekday } from "./time.ts";
 
 /** Who is writing. This always comes from WhatsApp or the demo session, never from the AI. */
@@ -12,20 +12,21 @@ export type Booking = {
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const fail = (error: string) => ({ ok: false, error }) as const;
 
-export const findService = (id: unknown) => business.services.find((s) => s.id === id);
+export const findService = (business: Business, id: unknown) => business.services.find((s) => s.id === id);
 
 /** Practice diaries start with some busy times, so the demo behaves like a working day. */
 export const demoBusy = (calendar: string, date: string): [number, number][] => {
   if (!calendar.startsWith("demo:")) return [];
-  const seed = [...date].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const first = 9 * 60 + (seed % 4) * 30;
-  const second = 14 * 60 + ((seed >> 4) % 4) * 30;
-  return [[first, first + 90], [second, second + 120]];
+  const seed = [...`${calendar.split(":")[1]}${date}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const [open, close] = businessFor(calendar).hours[weekday(date)] ?? [0, 0];
+  const first = open + ((seed >>> 3) % 4) * 30;
+  const second = first + 210 + ((seed >>> 7) % 4) * 30;
+  return ([[first, first + 90], [second, second + 120]] as [number, number][]).filter(([, end]) => end <= close);
 };
 
-const checkDate = (date: unknown, now: number): Result<string> => {
+const checkDate = (business: Business, date: unknown, now: number): Result<string> => {
   if (!isDate(date)) return fail("The date must look like 2026-12-30.");
-  const today = localNow(business.timeZone, now).date;
+  const today = localNow(timeZone, now).date;
   if (date < today) return fail("That date has passed.");
   if (date > addDays(today, business.daysAhead)) return fail(`Bookings open ${business.daysAhead} days ahead.`);
   return { ok: true, value: date };
@@ -35,9 +36,10 @@ const checkDate = (date: unknown, now: number): Result<string> => {
 export const freeTimes = async (
   db: D1Database, calendar: string, serviceId: unknown, date: unknown, now: number, ignore = "",
 ): Promise<Result<number[]>> => {
-  const service = findService(serviceId);
+  const business = businessFor(calendar);
+  const service = findService(business, serviceId);
   if (!service) return fail("Unknown service.");
-  const day = checkDate(date, now);
+  const day = checkDate(business, date, now);
   if (!day.ok) return day;
   const open = business.hours[weekday(day.value)];
   if (!open || business.closedDates.includes(day.value)) return fail("Closed that day.");
@@ -48,7 +50,7 @@ export const freeTimes = async (
     .all<{ start_min: number; end_min: number }>();
   const busy = [...results.map((r): [number, number] => [r.start_min, r.end_min]), ...demoBusy(calendar, day.value)];
 
-  const local = localNow(business.timeZone, now);
+  const local = localNow(timeZone, now);
   const earliest = day.value === local.date ? local.minutes + business.notice : 0;
   const times: number[] = [];
   for (let t = open[0]; t + service.minutes <= open[1]; t += business.step) {
@@ -58,7 +60,7 @@ export const freeTimes = async (
 };
 
 export const upcoming = async (db: D1Database, who: Customer, now: number) => {
-  const local = localNow(business.timeZone, now);
+  const local = localNow(timeZone, now);
   const { results } = await db
     .prepare(
       `SELECT * FROM bookings WHERE calendar = ? AND customer = ? AND status = 'booked'
@@ -83,7 +85,8 @@ const notFree = async (db: D1Database, calendar: string, service: unknown, date:
 export const book = async (
   db: D1Database, who: Customer, input: { service: unknown; date: unknown; start: number | null; name: unknown }, now: number,
 ): Promise<Result<Booking>> => {
-  const service = findService(input.service);
+  const business = businessFor(who.calendar);
+  const service = findService(business, input.service);
   const name = typeof input.name === "string" ? input.name.trim().replace(/\s+/g, " ").slice(0, 60) : "";
   if (!service) return fail("Unknown service.");
   if (!name) return fail("Ask for the customer's name first.");

@@ -27,7 +27,7 @@ A business using this on WhatsApp pays Meta for each reply, at Meta's rate for t
 
 ## Change it for another business
 
-Edit `src/business.ts`: name, services, prices, opening hours, closed dates and policies.
+Businesses live in `src/business.ts`: name, services, prices, opening hours, closed dates and policies. Add an entry for the client and set `LIVE` to its name; that is the one that answers on WhatsApp. The demo page lets visitors switch between three made-up businesses, each with its own rules and diary.
 
 ## Run it locally
 

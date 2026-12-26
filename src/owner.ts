@@ -1,13 +1,14 @@
-import { business } from "./business.ts";
+import { businessFor, timeZone } from "./business.ts";
 import { type Booking, findService } from "./bookings.ts";
 import { localNow, prettyDate, toTime } from "./time.ts";
 
+const business = businessFor("live");
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const liveBookings = async (db: D1Database, now: number) =>
   (await db
     .prepare("SELECT * FROM bookings WHERE calendar = 'live' AND status = 'booked' AND date >= ? ORDER BY date, start_min LIMIT 500")
-    .bind(localNow(business.timeZone, now).date)
+    .bind(localNow(timeZone, now).date)
     .all<Booking>()).results;
 
 /** The owner's diary, as a plain page that works on any phone. */
@@ -21,7 +22,7 @@ export const ownerPage = async (db: D1Database, now: number) => {
 <title>Diary</title><style>body{font:17px/1.5 system-ui;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1b1b1b}
 li{padding:.7rem 0;border-top:1px solid #ddd}ul{list-style:none;padding:0}</style>
 <h1>${esc(business.name)}</h1><h2>Upcoming</h2><ul>${
-    bookings.map((b) => `<li><b>${esc(prettyDate(b.date))}, ${toTime(b.start_min)} to ${toTime(b.end_min)}</b><br>${esc(findService(b.service)?.name ?? b.service)} for ${esc(b.name)}<br>${phone(b.phone)}, reference ${esc(b.ref)}</li>`).join("") || "<li>No bookings yet.</li>"
+    bookings.map((b) => `<li><b>${esc(prettyDate(b.date))}, ${toTime(b.start_min)} to ${toTime(b.end_min)}</b><br>${esc(findService(business, b.service)?.name ?? b.service)} for ${esc(b.name)}<br>${phone(b.phone)}, reference ${esc(b.ref)}</li>`).join("") || "<li>No bookings yet.</li>"
   }</ul><h2>Asked for a person</h2><ul>${
     asks.map((h) => `<li>${esc(h.reason)}<br>${phone(h.phone)}</li>`).join("") || "<li>Nobody is waiting.</li>"
   }</ul></html>`;
@@ -36,9 +37,9 @@ export const calendarFeed = async (db: D1Database, now: number) => {
     "BEGIN:VEVENT",
     `UID:${b.ref}@booking-agent`,
     `DTSTAMP:${new Date(now).toISOString().replace(/[-:]|\.\d+/g, "")}`,
-    `DTSTART;TZID=${business.timeZone}:${stamp(b.date, b.start_min)}`,
-    `DTEND;TZID=${business.timeZone}:${stamp(b.date, b.end_min)}`,
-    `SUMMARY:${ics(`${findService(b.service)?.name ?? b.service}: ${b.name}`)}`,
+    `DTSTART;TZID=${timeZone}:${stamp(b.date, b.start_min)}`,
+    `DTEND;TZID=${timeZone}:${stamp(b.date, b.end_min)}`,
+    `SUMMARY:${ics(`${findService(business, b.service)?.name ?? b.service}: ${b.name}`)}`,
     `DESCRIPTION:${ics(`Reference ${b.ref}${b.phone ? `\nWhatsApp +${b.phone}` : ""}`)}`,
     "END:VEVENT",
   ]);

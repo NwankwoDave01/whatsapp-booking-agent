@@ -91,6 +91,24 @@ test("cancelling frees the time, and one person can hold three bookings at most"
   expect((await make(ada, 540)).ok).toBe(true);
 });
 
+test("each business has its own services, hours and diary", async () => {
+  const dental: Customer = { calendar: "demo:dental:v", id: "v" };
+  const car: Customer = { calendar: "demo:car:v", id: "v" };
+  expect((await make(dental, 900, "wash-set")).ok).toBe(false); // hair service at the dentist
+  expect((await freeTimes(db, dental.calendar, "checkup", "2026-12-27", NOW)).ok).toBe(false); // closed on Sunday
+  const sunday = await freeTimes(db, car.calendar, "exterior", "2026-12-27", NOW);
+  expect(sunday.ok && sunday.value.every((t) => t >= 720)).toBe(true);
+  for (const [who, s] of [[dental, "checkup"], [car, "exterior"]] as const) {
+    const free = await freeTimes(db, who.calendar, s, TUE, NOW);
+    expect(free.ok && (await make(who, free.value[0]!, s)).ok).toBe(true);
+    expect(await upcoming(db, who, NOW)).toHaveLength(1);
+  }
+  const seen = script(says("hi"));
+  await answer(db, seen.ask, dental, [{ role: "customer", text: "hi" }], NOW, signal());
+  expect(seen.seen[0].system).toContain("Brightside Dental"); expect(seen.seen[0].system).not.toContain("Kemi");
+  expect(seen.seen[0].tools[0].input_schema.properties.service.enum).toContain("cleaning");
+});
+
 // ---- The agent ----
 test("a normal booking sends one message with a receipt from the database", async () => {
   const { ask, seen } = script(use("check_times", { service: "cornrows", date: TUE }), use("book", { service: "cornrows", date: TUE, time: "10:00", name: "Ada" }), says("See you then!"));
@@ -171,7 +189,7 @@ test("three quick messages get one reply", async () => {
 test("the daily limit stops AI calls, and demo use never blocks real customers", async () => {
   const { ask, seen } = script(says("one"), says("two"));
   const one = async (who: Customer, id: string) => { let t = ""; await saveIncoming(db, who, id, "hi", NOW); await reply({ db, ask, who, dailyLimit: 1, deliver: async (r) => { t = r.text; } }); return t; };
-  const visitor = { calendar: "demo:x", id: "x" };
+  const visitor = { calendar: "demo:hair:x", id: "x" };
   expect(await one(visitor, "1")).toBe("one");
   expect(await one(visitor, "2")).toMatch(/very busy day/);
   expect(await one(ada, "3")).toBe("two");

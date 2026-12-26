@@ -8,7 +8,7 @@
 <meta name="description" content="Chat with an AI agent that books, moves and cancels appointments, and watch the diary change.">
 <style>
 @font-face { font-family: Archivo; src: url(/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
-:root { --page: #d9dff0; --ink: #171a3a; --soft: #4d5278; --line: #b9c1dc; --paper: #fff; --yours: #ffc928; --busy: #e7eaf4; }
+:root { --page: #d9dff0; --ink: #171a3a; --soft: #4d5278; --line: #b9c1dc; --paper: #fff; --yours: #ffc928; --busy: #e7eaf4; --bubble: #2c3060; --bar: #22264f; --edge: #7f85b8; }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--page); color: var(--ink); font: 1.0625rem/1.5 Archivo, system-ui, sans-serif; }
 button, textarea { font: inherit; color: inherit; }
@@ -20,19 +20,27 @@ header p { color: var(--soft); max-width: 34rem; text-wrap: pretty; }
 main { display: grid; gap: 1.5rem; }
 h2 { font-size: 1.2rem; font-weight: 640; }
 
+.switch { display: flex; flex-wrap: wrap; gap: .5rem; padding-bottom: 1.25rem; }
+.switch button { border: 0; border-radius: .6rem; padding: .6rem 1.1rem; min-height: 2.9rem; background: rgb(255 255 255 / .55); font-weight: 600; cursor: pointer; }
+.switch button:hover { background: #fff; }
+.switch button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.switch button:disabled { cursor: progress; }
+body[data-business=dental] { --page: #d3e8e6; --ink: #0d2f35; --soft: #3f5e62; --line: #afcfcc; --busy: #e4f0ef; --yours: #86e3b4; --bubble: #1f4a51; --bar: #173d44; --edge: #6f9a9f; }
+body[data-business=car] { --page: #eadfd6; --ink: #2b1b2e; --soft: #66566a; --line: #d6c5b8; --busy: #f3ece6; --yours: #ffa66b; --bubble: #47314b; --bar: #38253c; --edge: #92789a; }
+
 .chat { display: flex; flex-direction: column; background: var(--ink); color: #fff; border-radius: 1rem; height: min(41rem, 82svh); overflow: hidden; }
 .chat h2 { padding: 1rem 1.25rem .35rem; }
 .log { flex: 1; overflow-y: auto; padding: .75rem 1.25rem; display: flex; flex-direction: column; gap: .6rem; }
 .msg { max-width: 86%; padding: .6rem .9rem; border-radius: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.agent { align-self: flex-start; background: #2c3060; border-bottom-left-radius: .2rem; }
+.agent { align-self: flex-start; background: var(--bubble); border-bottom-left-radius: .2rem; }
 .me { align-self: flex-end; background: #fff; color: var(--ink); border-bottom-right-radius: .2rem; }
 .receipt { background: var(--yours); color: var(--ink); font-weight: 540; }
 .receipt button { display: block; background: none; border: 0; padding: .5rem 0 0; min-height: 2.5rem; font-weight: 640; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
-.problem { align-self: stretch; max-width: none; background: none; border: 1px solid #7f85b8; }
+.problem { align-self: stretch; max-width: none; background: none; border: 1px solid var(--edge); }
 .starters { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0 1.25rem .75rem; }
-.starters button { background: none; border: 1px solid #7f85b8; color: #fff; border-radius: .6rem; padding: .5rem .8rem; min-height: 2.75rem; text-align: left; cursor: pointer; }
-.starters button:hover { background: #2c3060; }
-form { display: flex; gap: .6rem; padding: .75rem; background: #22264f; }
+.starters button { background: none; border: 1px solid var(--edge); color: #fff; border-radius: .6rem; padding: .5rem .8rem; min-height: 2.75rem; text-align: left; cursor: pointer; }
+.starters button:hover { background: var(--bubble); }
+form { display: flex; gap: .6rem; padding: .75rem; background: var(--bar); }
 textarea { flex: 1; min-width: 0; resize: none; height: 3rem; padding: .7rem .9rem; border-radius: .6rem; border: 0; background: #fff; color: var(--ink); caret-color: var(--ink); }
 textarea::placeholder { color: var(--soft); opacity: 1; }
 form button { border: 0; border-radius: .6rem; padding: 0 1.2rem; min-height: 3rem; font-weight: 640; background: var(--yours); color: var(--ink); cursor: pointer; }
@@ -44,7 +52,7 @@ form button:disabled { opacity: .55; cursor: progress; }
 .days button { flex: none; min-width: 3.4rem; min-height: 3.6rem; border: 0; border-radius: .6rem; background: none; line-height: 1.2; cursor: pointer; position: relative; }
 .days button:hover { background: var(--busy); }
 .days button[aria-pressed=true] { background: var(--ink); color: #fff; }
-.days button.shut { color: #6a6f91; }
+.days button.shut { color: var(--soft); opacity: .85; }
 .days button[aria-pressed=true].shut { color: #fff; }
 .days b { display: block; font-size: 1.2rem; }
 .days .has::after { content: ""; position: absolute; inset: auto 1.1rem .3rem; height: .25rem; border-radius: 1rem; background: var(--yours); }
@@ -68,25 +76,26 @@ a { color: inherit; font-weight: 600; text-underline-offset: .25em; }
 <body>
 <div class="wrap">
   <header>
-    <h1>Book your hair by chatting. Watch the diary fill in.</h1>
-    <p>This AI agent answers questions, books appointments, moves them and cancels them. The studio is made up, and the diary here is private to you.</p>
+    <h1>Book by chatting. Watch the diary fill in.</h1>
+    <p>This AI agent answers questions, books appointments, moves them and cancels them. Choose a business to try. All three are made up, and the diary is private to you.</p>
   </header>
+  <div class="switch" id="switch" role="group" aria-label="Choose a business">
+    <button type="button" data-id="hair">Hair studio</button>
+    <button type="button" data-id="dental">Dental clinic</button>
+    <button type="button" data-id="car">Car wash</button>
+  </div>
   <main>
     <section class="chat" aria-labelledby="chat-title">
-      <h2 id="chat-title">Kemi's Hair Studio</h2>
+      <h2 id="chat-title">Chat</h2>
       <div class="log" id="log" role="log" aria-live="polite"></div>
-      <div class="starters" id="starters">
-        <button type="button">How much are knotless braids?</button>
-        <button type="button">Can I come for a wig install on Saturday morning?</button>
-        <button type="button">Abeg, I wan do cornrows tomorrow</button>
-      </div>
+      <div class="starters" id="starters"></div>
       <form id="form">
         <textarea id="text" maxlength="500" aria-label="Your message" placeholder="Type a message"></textarea>
         <button id="send">Send</button>
       </form>
     </section>
     <section class="diary" id="diary" aria-labelledby="diary-title">
-      <h2 id="diary-title">The studio's diary</h2>
+      <h2 id="diary-title">The diary</h2>
       <div class="days" id="days" role="group" aria-label="Choose a day"></div>
       <div class="sheet" id="sheet"></div>
     </section>
@@ -99,7 +108,9 @@ let session;
 try { session = sessionStorage.getItem("session"); } catch {}
 if (!session) { session = crypto.randomUUID(); try { sessionStorage.setItem("session", session); } catch {} }
 
-let days = [], chosen = null, seen = new Set();
+const ids = [...$("switch").children].map((b) => b.dataset.id);
+const views = {}; // each business keeps its own chat and chosen day while you switch
+let current = null, busy = false, days = [], chosen = null, seen = new Set();
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 const say = (text, cls) => { const m = el("div", "msg " + cls, text); $("log").append(m); $("log").scrollTop = $("log").scrollHeight; return m; };
@@ -119,21 +130,21 @@ const draw = () => {
   const day = days.find((d) => d.date === chosen), sheet = $("sheet");
   sheet.replaceChildren();
   if (!day) return;
-  if (!day.open) return sheet.append(el("p", "closed", day.label + ": the studio is closed."));
-  const from = 8 * 60, to = 19 * 60, y = (m) => ((m - from) / (to - from)) * 96;
-  for (let h = from; h <= to; h += 60) { const r = el("div", "hour", String(h / 60).padStart(2, "0") + ":00"); r.style.top = y(h) + "%"; sheet.append(r); }
+  if (!day.open) return sheet.append(el("p", "closed", day.label + ": closed."));
+  const from = Math.min(...days.map((d) => d.open?.[0] ?? 1440)), to = Math.max(...days.map((d) => d.open?.[1] ?? 0)), y = (m) => ((m - from) / (to - from)) * 96;
+  for (let h = Math.ceil(from / 60) * 60; h <= to; h += 60) { const r = el("div", "hour", String(h / 60).padStart(2, "0") + ":00"); r.style.top = y(h) + "%"; sheet.append(r); }
   for (const i of day.items) {
     const s = el("div", "slot" + (i.yours ? " yours" : ""));
     s.style.top = y(i.start) + "%"; s.style.height = `calc(${y(i.end) - y(i.start)}% - 2px)`;
     s.append(i.yours ? el("b", "", i.title) : i.title, i.end - i.start > 60 ? el("br") : ", ", i.time); // short bookings fit on one line
-    const key = i.ref && i.ref + day.date + i.start;
+    const key = i.ref && i.ref + current + day.date + i.start;
     if (key && !seen.has(key)) { seen.add(key); s.classList.add("new"); }
     sheet.append(s);
   }
 };
 
 const call = async (text) => {
-  const res = await fetch("/api/demo", { method: text ? "POST" : "GET", headers: { "x-session": session, ...(text && { "content-type": "application/json" }) }, body: text && JSON.stringify({ text }) });
+  const res = await fetch("/api/demo?business=" + current, { method: text ? "POST" : "GET", headers: { "x-session": session, ...(text && { "content-type": "application/json" }) }, body: text && JSON.stringify({ text }) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "The demo did not answer. Please try again.");
   return data;
@@ -151,23 +162,45 @@ const show = (reply) => {
 };
 
 const sendText = async (text) => {
-  $("starters").hidden = true; $("starters").style.display = "none";
-  say(text, "me"); $("send").disabled = true;
+  views[current].started = true; $("starters").replaceChildren();
+  say(text, "me"); lock(true);
   const wait = say("Typing", "agent");
   try {
     const data = await call(text);
     wait.remove(); data.replies.forEach(show);
     days = data.days; if (data.show) chosen = data.show; draw();
   } catch (e) { wait.remove(); say(e.message, "problem"); $("text").value = $("text").value || text; }
-  $("send").disabled = false;
+  lock(false);
 };
 
-$("form").onsubmit = (e) => { e.preventDefault(); const t = $("text").value.trim(); if (!t || $("send").disabled) return; $("text").value = ""; sendText(t); };
+$("form").onsubmit = (e) => { e.preventDefault(); const t = $("text").value.trim(); if (!t || busy) return; $("text").value = ""; sendText(t); };
 $("text").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); } };
-$("starters").onclick = (e) => { if (e.target.tagName === "BUTTON") sendText(e.target.textContent); };
+$("starters").onclick = (e) => { if (e.target.tagName === "BUTTON" && !busy) sendText(e.target.textContent); };
 
-say("Hello! You can ask about prices, book a time, or change a booking you already have.", "agent");
-call().then((d) => { days = d.days; chosen = (days.slice(1).find((x) => x.open) || days[0]).date; draw(); }).catch(() => say("The diary did not load. Reload the page to try again.", "problem"));
+const lock = (on) => { busy = on; $("send").disabled = on; for (const b of $("switch").children) b.disabled = on; };
+
+const open = async (id) => {
+  if (current) Object.assign(views[current], { nodes: [...$("log").childNodes], chosen });
+  current = id;
+  const view = (views[id] ??= { nodes: [], started: false });
+  document.body.dataset.business = id;
+  for (const b of $("switch").children) b.setAttribute("aria-pressed", b.dataset.id === id);
+  $("log").replaceChildren(...view.nodes); $("starters").replaceChildren(); $("days").replaceChildren(); $("sheet").replaceChildren();
+  if (!view.nodes.length) say("Hello! You can ask about prices, book a time, or change a booking you already have.", "agent");
+  try { history.replaceState(null, "", "?business=" + id); } catch {}
+  try {
+    const d = await call();
+    if (current !== id) return; // they switched again before this loaded
+    $("chat-title").textContent = d.name;
+    days = d.days; chosen = view.chosen ?? (days.slice(1).find((x) => x.open) || days[0]).date; draw();
+    if (!view.started) $("starters").replaceChildren(...d.starters.map((t) => { const b = el("button", "", t); b.type = "button"; return b; }));
+    $("log").scrollTop = $("log").scrollHeight;
+  } catch { if (current === id) say("The diary did not load. Reload the page to try again.", "problem"); }
+};
+$("switch").onclick = (e) => { const id = e.target.dataset?.id; if (id && id !== current && !busy) open(id); };
+
+const asked = new URLSearchParams(location.search).get("business");
+open(ids.includes(asked) ? asked : "hair");
 </script>
 </body>
 </html>

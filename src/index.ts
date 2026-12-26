@@ -1,4 +1,4 @@
-import { business } from "./business.ts";
+import { businessFor, businesses, isBusiness, timeZone } from "./business.ts";
 import { type Customer, demoBusy, findService } from "./bookings.ts";
 import type { AskModel, Change } from "./agent.ts";
 import { askClaude } from "./claude.ts";
@@ -72,7 +72,8 @@ const webhook = async (request: Request, env: Env, ctx: ExecutionContext) => {
 // ---- Demo page ----
 
 const diary = async (db: D1Database, calendar: string) => {
-  const today = localNow(business.timeZone, Date.now()).date;
+  const business = businessFor(calendar);
+  const today = localNow(timeZone, Date.now()).date;
   const { results } = await db
     .prepare("SELECT ref, name, service, date, start_min, end_min FROM bookings WHERE calendar = ? AND status = 'booked' AND date >= ?")
     .bind(calendar, today).all<{ ref: string; name: string; service: string; date: string; start_min: number; end_min: number }>();
@@ -84,7 +85,7 @@ const diary = async (db: D1Database, calendar: string) => {
         ...demoBusy(calendar, date).map(([start, end]) => ({ start, end, title: "Busy", yours: false, time: `${toTime(start)} to ${toTime(end)}` })),
         ...results.filter((b) => b.date === date).map((b) => ({
           start: b.start_min, end: b.end_min, yours: true, ref: b.ref,
-          title: `${findService(b.service)?.name}, ${b.name}`, time: `${toTime(b.start_min)} to ${toTime(b.end_min)}`,
+          title: `${findService(business, b.service)?.name}, ${b.name}`, time: `${toTime(b.start_min)} to ${toTime(b.end_min)}`,
         })),
       ].sort((a, b) => a.start - b.start) : [],
     };
@@ -95,9 +96,12 @@ const demo = async (request: Request, env: Env) => {
   const url = new URL(request.url);
   const session = request.headers.get("x-session") ?? "";
   if (!/^[a-f0-9-]{36}$/.test(session)) return json({ error: "Reload the page and try again." }, 400);
-  const who: Customer = { calendar: `demo:${session}`, id: session };
+  const id = url.searchParams.get("business") ?? "hair";
+  if (!isBusiness(id)) return json({ error: "Unknown business." }, 400);
+  const business = businesses[id];
+  const who: Customer = { calendar: `demo:${id}:${session}`, id: session };
 
-  if (request.method === "GET") return json({ business: { name: business.name, services: business.services }, days: await diary(env.DB, who.calendar) });
+  if (request.method === "GET") return json({ name: business.name, starters: business.starters, days: await diary(env.DB, who.calendar) });
   if (request.method !== "POST" || request.headers.get("origin") !== url.origin) return json({ error: "Not allowed." }, 403);
 
   const ask = model(env);
