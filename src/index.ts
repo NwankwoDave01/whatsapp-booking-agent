@@ -93,7 +93,7 @@ const diary = async (db: D1Database, calendar: string) => {
 };
 
 /** The page also runs on Vercel, which has no AI or database, so it calls this Worker from there. The daily limits still apply. */
-const fromVercel = (origin: string) => /^https:\/\/([a-z0-9-]+-)?whatsapp-booking-agent(-[a-z0-9-]+)?\.vercel\.app$/.test(origin);
+const fromVercel = (origin: string) => /^https:\/\/[a-z0-9-]*whatsapp-booking[a-z0-9-]*\.vercel\.app$/.test(origin);
 const allowed = (request: Request) => {
   const origin = request.headers.get("origin") ?? "";
   return origin === new URL(request.url).origin || fromVercel(origin);
