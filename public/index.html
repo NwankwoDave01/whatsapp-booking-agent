@@ -6,6 +6,14 @@
 <link rel="icon" href="data:,">
 <title>Booking agent demo | Nwankwo Dave</title>
 <meta name="description" content="Chat with an AI agent that books, moves and cancels appointments, and watch the diary change.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI Booking Assistant">
+<meta property="og:description" content="Chat with an AI assistant that books, moves and cancels appointments, and watch the diary change.">
+<meta property="og:image" content="https://cdn.jsdelivr.net/gh/NwankwoDave01/whatsapp-booking-agent@main/public/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A dental check-up booked by chat, shown in the clinic diary">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 @font-face { font-family: Archivo; src: url(/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 :root { --page: #d9dff0; --ink: #171a3a; --soft: #4d5278; --line: #b9c1dc; --paper: #fff; --yours: #ffc928; --busy: #e7eaf4; --bubble: #2c3060; --bar: #22264f; --edge: #7f85b8; }
@@ -103,6 +111,7 @@ a { color: inherit; font-weight: 600; text-underline-offset: .25em; }
   <footer>Built by <a href="https://github.com/NwankwoDave01">Nwankwo Dave</a>. Please do not type private details into the demo.</footer>
 </div>
 <script>
+const API = location.hostname.endsWith(".vercel.app") ? "https://whatsapp-booking-agent.ebukadave2009.workers.dev" : "";
 const $ = (id) => document.getElementById(id);
 let session;
 try { session = sessionStorage.getItem("session"); } catch {}
@@ -145,7 +154,7 @@ const draw = () => {
 };
 
 const call = async (text) => {
-  const res = await fetch("/api/demo?business=" + current, { method: text ? "POST" : "GET", headers: { "x-session": session, ...(text && { "content-type": "application/json" }) }, body: text && JSON.stringify({ text }) });
+  const res = await fetch(API + "/api/demo?business=" + current, { method: text ? "POST" : "GET", headers: { "x-session": session, ...(text && { "content-type": "application/json" }) }, body: text && JSON.stringify({ text }) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "The demo did not answer. Please try again.");
   return data;

@@ -92,6 +92,23 @@ const diary = async (db: D1Database, calendar: string) => {
   });
 };
 
+/** The page also runs on Vercel, which has no AI or database, so it calls this Worker from there. The daily limits still apply. */
+const fromVercel = (origin: string) => /^https:\/\/whatsapp-booking-agent(-[a-z0-9-]+)?\.vercel\.app$/.test(origin);
+const allowed = (request: Request) => {
+  const origin = request.headers.get("origin") ?? "";
+  return origin === new URL(request.url).origin || fromVercel(origin);
+};
+const share = (request: Request, response: Response) => {
+  const origin = request.headers.get("origin") ?? "";
+  response.headers.append("vary", "Origin");
+  if (fromVercel(origin)) {
+    response.headers.set("access-control-allow-origin", origin);
+    response.headers.set("access-control-allow-headers", "content-type, x-session");
+    response.headers.set("access-control-max-age", "86400");
+  }
+  return response;
+};
+
 const demo = async (request: Request, env: Env) => {
   const url = new URL(request.url);
   const session = request.headers.get("x-session") ?? "";
@@ -102,7 +119,7 @@ const demo = async (request: Request, env: Env) => {
   const who: Customer = { calendar: `demo:${id}:${session}`, id: session };
 
   if (request.method === "GET") return json({ name: business.name, starters: business.starters, days: await diary(env.DB, who.calendar) });
-  if (request.method !== "POST" || request.headers.get("origin") !== url.origin) return json({ error: "Not allowed." }, 403);
+  if (request.method !== "POST" || !allowed(request)) return json({ error: "Not allowed." }, 403);
 
   const ask = model(env);
   if (!ask) return json({ error: "The demo is not switched on yet." }, 503);
@@ -146,14 +163,15 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
+      if (url.pathname === "/api/demo" && request.method === "OPTIONS") return share(request, new Response(null, { status: 204 }));
       await setUp(env.DB);
       if (url.pathname === "/webhook") return await webhook(request, env, ctx);
-      if (url.pathname === "/api/demo") return await demo(request, env);
+      if (url.pathname === "/api/demo") return share(request, await demo(request, env));
       if (url.pathname === "/owner" || url.pathname === "/calendar.ics") return await owner(request, env, url);
       return new Response("Not found", { status: 404 });
     } catch (err) {
       console.error("[server]", err instanceof Error ? err.stack : err);
-      return json({ error: "Something went wrong. Please try again." }, 500);
+      return share(request, json({ error: "Something went wrong. Please try again." }, 500));
     }
   },
 } satisfies ExportedHandler<Env>;
